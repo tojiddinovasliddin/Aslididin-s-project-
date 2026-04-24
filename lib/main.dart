@@ -131,9 +131,8 @@ class _MyAppState extends State<MyApp> {
     required String lang,
     required bool notifications,
   }) async {
-    final languageChanged = language != lang;
     List<String> updatedCategories = categories;
-    
+
     await AppPreferences.saveDarkMode(darkMode);
     await AppPreferences.saveThemeColor(color);
     await AppPreferences.saveLanguage(lang);
@@ -145,17 +144,8 @@ class _MyAppState extends State<MyApp> {
       await NotificationService.instance.cancelAll();
     }
 
-    if (languageChanged) {
-      // Update categories to new language
-      final oldStrings = AppStrings(language);
-      final newStrings = AppStrings(lang);
-      updatedCategories = categories.map((category) {
-        final key = oldStrings.categoryLabelToKey(category);
-        return newStrings.categoryKeyToLabel(key);
-      }).toList();
-      
-      await AppPreferences.saveCategories(updatedCategories);
-    }
+    // Note: Categories are stored as keys, so they don't need translation
+    // They are only translated for display purposes
 
     if (!mounted) {
       return;
@@ -233,16 +223,11 @@ class _MyAppState extends State<MyApp> {
 
   Widget _buildHome(AppStrings strings) {
     if (!_isReady) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (userName == null || userName!.trim().isEmpty) {
-      return OnboardingPage(
-        languageCode: language,
-        onSubmit: _saveUserName,
-      );
+      return OnboardingPage(languageCode: language, onSubmit: _saveUserName);
     }
 
     final pages = [
@@ -257,9 +242,15 @@ class _MyAppState extends State<MyApp> {
       CalendarPage(
         languageCode: language,
         categories: categories,
+        userName: userName!,
         showBottomNavigation: false,
+        isVisible: selectedTab == 1,
       ),
-      StatsPage(languageCode: language),
+      StatsPage(
+        languageCode: language,
+        userName: userName!,
+        isVisible: selectedTab == 2,
+      ),
       SettingsPage(
         isDarkMode: isDarkMode,
         notificationsEnabled: notificationsEnabled,
@@ -275,10 +266,7 @@ class _MyAppState extends State<MyApp> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: selectedTab,
-        children: pages,
-      ),
+      body: IndexedStack(index: selectedTab, children: pages),
       bottomNavigationBar: _AppBottomNavigation(
         selectedIndex: selectedTab,
         onSelected: changeTab,
@@ -309,7 +297,10 @@ class _AppBottomNavigation extends StatelessWidget {
         label: strings.get('calendar'),
       ),
       _NavItemData(icon: Icons.bar_chart_rounded, label: strings.get('stats')),
-      _NavItemData(icon: Icons.settings_rounded, label: strings.get('settings')),
+      _NavItemData(
+        icon: Icons.settings_rounded,
+        label: strings.get('settings'),
+      ),
     ];
 
     return Container(
@@ -345,7 +336,9 @@ class _AppBottomNavigation extends StatelessWidget {
                       color: isSelected
                           ? colorScheme.primary
                           : colorScheme.onSurfaceVariant,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w800
+                          : FontWeight.w600,
                     ),
                   ),
                 ],
@@ -359,10 +352,7 @@ class _AppBottomNavigation extends StatelessWidget {
 }
 
 class _NavItemData {
-  const _NavItemData({
-    required this.icon,
-    required this.label,
-  });
+  const _NavItemData({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
@@ -388,9 +378,7 @@ ThemeData _buildTheme(Brightness brightness, Color seedColor) {
       elevation: 0,
       centerTitle: false,
     ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: colorScheme.surface,
-    ),
+    dialogTheme: DialogThemeData(backgroundColor: colorScheme.surface),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colorScheme.surface,
       modalBackgroundColor: colorScheme.surface,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_strings.dart';
+
 class AppPreferences {
   static const userNameKey = 'user_name';
   static const appInitializedKey = 'app_initialized';
@@ -95,6 +97,10 @@ class AppPreferences {
     if (saved == null || saved.isEmpty) {
       return List<String>.from(defaultCategories);
     }
-    return saved.map((c) => c.toLowerCase()).toList();
+
+    return saved.map((category) {
+      final normalized = AppStrings('en').categoryLabelToKey(category.trim());
+      return normalized.toLowerCase();
+    }).toList();
   }
 }

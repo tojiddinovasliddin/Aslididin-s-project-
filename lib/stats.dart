@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import 'app_strings.dart';
 import 'database_helper.dart';
@@ -9,9 +8,13 @@ class StatsPage extends StatefulWidget {
   const StatsPage({
     super.key,
     required this.languageCode,
+    required this.userName,
+    this.isVisible = false,
   });
 
   final String languageCode;
+  final String userName;
+  final bool isVisible;
 
   @override
   State<StatsPage> createState() => _StatsPageState();
@@ -28,8 +31,6 @@ class _StatsPageState extends State<StatsPage> {
   String _searchQuery = '';
 
   AppStrings get strings => AppStrings(widget.languageCode);
-  DateFormat get _dateFormat => DateFormat('dd MMM yyyy', strings.intlLocaleCode);
-  DateFormat get _timeFormat => DateFormat('HH:mm', strings.intlLocaleCode);
   Color get _primary => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
   Color get _onSurface => Theme.of(context).colorScheme.onSurface;
@@ -48,13 +49,26 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   @override
+  void didUpdateWidget(StatsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.languageCode != widget.languageCode) {
+      setState(() {
+        // Trigger rebuild to apply new language
+      });
+    }
+    if (!oldWidget.isVisible && widget.isVisible) {
+      _loadTasks();
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _loadTasks() async {
-    final tasks = await _dbHelper.getTasks();
+    final tasks = await _dbHelper.getTasks(userName: widget.userName);
     if (!mounted) {
       return;
     }
@@ -82,9 +96,11 @@ class _StatsPageState extends State<StatsPage> {
 
   List<Task> get _filteredTasks {
     final tasks = _tasks.where((task) {
-      final matchesFilter =
-          _searchQuery.isNotEmpty ? true : (_selectedFilter == 'all' || task.status == _selectedFilter);
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesFilter = _searchQuery.isNotEmpty
+          ? true
+          : (_selectedFilter == 'all' || task.status == _selectedFilter);
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           task.title.toLowerCase().contains(_searchQuery);
       return matchesFilter && matchesSearch;
     }).toList();
@@ -99,7 +115,9 @@ class _StatsPageState extends State<StatsPage> {
           break;
         case 'priority':
           tasks.sort(
-            (a, b) => _priorityWeight(b.priority).compareTo(_priorityWeight(a.priority)),
+            (a, b) => _priorityWeight(
+              b.priority,
+            ).compareTo(_priorityWeight(a.priority)),
           );
           break;
         default:
@@ -196,7 +214,10 @@ class _StatsPageState extends State<StatsPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(strings.get('statsSummary'), style: const TextStyle(fontSize: 16)),
+              Text(
+                strings.get('statsSummary'),
+                style: const TextStyle(fontSize: 16),
+              ),
               const SizedBox(height: 18),
               _buildToolbar(),
               const SizedBox(height: 20),
@@ -316,7 +337,9 @@ class _StatsPageState extends State<StatsPage> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.14) : Theme.of(context).cardColor,
+          color: isSelected
+              ? color.withValues(alpha: 0.14)
+              : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isSelected ? color : Colors.transparent,
@@ -397,7 +420,11 @@ class _StatsPageState extends State<StatsPage> {
                 border: Border.all(color: statusColor, width: 2),
               ),
               child: isDone
-                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    )
                   : null,
             ),
           ),
@@ -461,10 +488,7 @@ class _StatsPageState extends State<StatsPage> {
           Text(
             strings.get('statsSummary'),
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _onSurfaceVariant,
-              height: 1.4,
-            ),
+            style: TextStyle(color: _onSurfaceVariant, height: 1.4),
           ),
         ],
       ),

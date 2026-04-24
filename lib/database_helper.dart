@@ -4,6 +4,8 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'app_strings.dart';
+
 class Task {
   int? id;
   String title;
@@ -13,6 +15,7 @@ class Task {
   String category;
   String priority;
   bool reminderEnabled;
+  String userName;
 
   Task({
     this.id,
@@ -23,6 +26,7 @@ class Task {
     this.category = 'general',
     this.priority = 'medium',
     this.reminderEnabled = true,
+    required this.userName,
   });
 
   Map<String, dynamic> toMap() {
@@ -32,22 +36,29 @@ class Task {
       'description': description,
       'dateTime': dateTime.toIso8601String(),
       'status': status,
-      'category': category,
+      'category': AppStrings('en').categoryLabelToKey(category).toLowerCase(),
       'priority': priority,
       'reminderEnabled': reminderEnabled ? 1 : 0,
+      'userName': userName,
     };
   }
 
   factory Task.fromMap(Map<String, dynamic> map) {
+    final storedCategory = (map['category'] ?? 'general') as String;
+    final normalizedCategory = AppStrings('en')
+        .categoryLabelToKey(storedCategory)
+        .toLowerCase();
+
     return Task(
       id: map['id'] as int?,
       title: (map['title'] ?? '') as String,
       description: (map['description'] ?? '') as String,
       dateTime: DateTime.parse(map['dateTime'] as String),
       status: (map['status'] ?? 'pending') as String,
-      category: ((map['category'] ?? 'general') as String).toLowerCase(),
+      category: normalizedCategory,
       priority: (map['priority'] ?? 'medium') as String,
       reminderEnabled: ((map['reminderEnabled'] ?? 1) as int) == 1,
+      userName: (map['userName'] ?? '') as String,
     );
   }
 }
@@ -74,7 +85,7 @@ class DatabaseHelper {
 
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -90,7 +101,8 @@ class DatabaseHelper {
         status TEXT NOT NULL DEFAULT 'pending',
         category TEXT NOT NULL DEFAULT 'General',
         priority TEXT NOT NULL DEFAULT 'medium',
-        reminderEnabled INTEGER NOT NULL DEFAULT 1
+        reminderEnabled INTEGER NOT NULL DEFAULT 1,
+        userName TEXT NOT NULL DEFAULT ''
       )
     ''');
   }
@@ -114,6 +126,11 @@ class DatabaseHelper {
         "ALTER TABLE tasks ADD COLUMN reminderEnabled INTEGER NOT NULL DEFAULT 1",
       );
     }
+    if (oldVersion < 5) {
+      await db.execute(
+        "ALTER TABLE tasks ADD COLUMN userName TEXT NOT NULL DEFAULT ''",
+      );
+    }
   }
 
   Future<int> insertTask(Task task) async {
@@ -121,9 +138,14 @@ class DatabaseHelper {
     return db.insert('tasks', task.toMap());
   }
 
-  Future<List<Task>> getTasks() async {
+  Future<List<Task>> getTasks({String? userName}) async {
     final db = await database;
-    final maps = await db.query('tasks', orderBy: 'dateTime ASC');
+    final maps = await db.query(
+      'tasks',
+      where: userName != null ? 'userName = ?' : null,
+      whereArgs: userName != null ? [userName] : null,
+      orderBy: 'dateTime ASC',
+    );
     return List.generate(maps.length, (index) => Task.fromMap(maps[index]));
   }
 
@@ -139,11 +161,7 @@ class DatabaseHelper {
 
   Future<int> deleteTask(int id) async {
     final db = await database;
-    return db.delete(
-      'tasks',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return db.delete('tasks', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> deleteAllTasks() async {

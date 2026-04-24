@@ -10,12 +10,16 @@ class CalendarPage extends StatefulWidget {
     super.key,
     required this.languageCode,
     required this.categories,
+    required this.userName,
     this.showBottomNavigation = true,
+    this.isVisible = false,
   });
 
   final String languageCode;
   final List<String> categories;
+  final String userName;
   final bool showBottomNavigation;
+  final bool isVisible;
 
   @override
   State<CalendarPage> createState() => _CalendarPageState();
@@ -36,14 +40,16 @@ class _CalendarPageState extends State<CalendarPage> {
   String _selectedSort = 'date';
 
   AppStrings get strings => AppStrings(widget.languageCode);
-  DateFormat get _monthFormat => DateFormat('MMMM yyyy', strings.intlLocaleCode);
+  DateFormat get _monthFormat =>
+      DateFormat('MMMM yyyy', strings.intlLocaleCode);
   DateFormat get _fullDateFormat =>
       DateFormat('EEEE, d MMMM yyyy', strings.intlLocaleCode);
   DateFormat get _weekDayFormat => DateFormat('EEE', strings.intlLocaleCode);
   DateFormat get _timeFormat => DateFormat('HH:mm', strings.intlLocaleCode);
   Color get _primary => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
-  Color get _surfaceAlt => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _surfaceAlt =>
+      Theme.of(context).colorScheme.surfaceContainerHighest;
   Color get _onSurface => Theme.of(context).colorScheme.onSurface;
   Color get _onSurfaceVariant => Theme.of(context).colorScheme.onSurfaceVariant;
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -61,6 +67,19 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   @override
+  void didUpdateWidget(CalendarPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.languageCode != widget.languageCode) {
+      setState(() {
+        // Trigger rebuild to apply new language
+      });
+    }
+    if (!oldWidget.isVisible && widget.isVisible) {
+      _loadTasks();
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -71,7 +90,7 @@ class _CalendarPageState extends State<CalendarPage> {
       _isLoading = true;
     });
 
-    final tasks = await _dbHelper.getTasks();
+    final tasks = await _dbHelper.getTasks(userName: widget.userName);
 
     if (!mounted) {
       return;
@@ -101,15 +120,18 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   List<Task> get _selectedTasks {
-    final items =
-        _tasks.where((task) => _isSameDate(task.dateTime, _selectedDate)).toList();
+    final items = _tasks
+        .where((task) => _isSameDate(task.dateTime, _selectedDate))
+        .toList();
     items.retainWhere((task) {
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           task.title.toLowerCase().contains(_searchQuery) ||
           task.category.toLowerCase().contains(_searchQuery) ||
           task.description.toLowerCase().contains(_searchQuery);
       final matchesStatus =
-          _selectedStatusFilter == 'all' || task.status == _selectedStatusFilter;
+          _selectedStatusFilter == 'all' ||
+          task.status == _selectedStatusFilter;
       return matchesSearch && matchesStatus;
     });
     switch (_selectedSort) {
@@ -120,7 +142,11 @@ class _CalendarPageState extends State<CalendarPage> {
         items.sort((a, b) => a.category.compareTo(b.category));
         break;
       case 'priority':
-        items.sort((a, b) => _priorityWeight(b.priority).compareTo(_priorityWeight(a.priority)));
+        items.sort(
+          (a, b) => _priorityWeight(
+            b.priority,
+          ).compareTo(_priorityWeight(a.priority)),
+        );
         break;
       default:
         items.sort((a, b) => a.dateTime.compareTo(b.dateTime));
@@ -148,7 +174,9 @@ class _CalendarPageState extends State<CalendarPage> {
   int get _overdueCount {
     final now = DateTime.now();
     return _selectedTasks
-        .where((task) => task.status == 'overdue' || task.dateTime.isBefore(now))
+        .where(
+          (task) => task.status == 'overdue' || task.dateTime.isBefore(now),
+        )
         .length;
   }
 
@@ -213,6 +241,7 @@ class _CalendarPageState extends State<CalendarPage> {
           category: category,
           priority: priority,
           reminderEnabled: reminderEnabled,
+          userName: widget.userName,
         ),
       );
       await NotificationService.instance.scheduleTaskReminder(
@@ -225,6 +254,7 @@ class _CalendarPageState extends State<CalendarPage> {
           category: category,
           priority: priority,
           reminderEnabled: reminderEnabled,
+          userName: widget.userName,
         ),
       );
     } else {
@@ -320,16 +350,21 @@ class _CalendarPageState extends State<CalendarPage> {
 
   Future<void> _showTaskDialog([Task? task]) async {
     final titleController = TextEditingController(text: task?.title ?? '');
-    final descriptionController =
-        TextEditingController(text: task?.description ?? '');
+    final descriptionController = TextEditingController(
+      text: task?.description ?? '',
+    );
     DateTime selectedDate = DateUtils.dateOnly(task?.dateTime ?? _selectedDate);
-    TimeOfDay selectedTime =
-        TimeOfDay.fromDateTime(task?.dateTime ?? DateTime.now());
+    TimeOfDay selectedTime = TimeOfDay.fromDateTime(
+      task?.dateTime ?? DateTime.now(),
+    );
     String selectedStatus = task?.status ?? 'pending';
-    String selectedCategory = task?.category ??
+    String selectedCategory =
+        task?.category ??
         (widget.categories.contains('General')
             ? 'General'
-            : (widget.categories.isNotEmpty ? widget.categories.first : 'General'));
+            : (widget.categories.isNotEmpty
+                  ? widget.categories.first
+                  : 'General'));
     String selectedPriority = task?.priority ?? 'medium';
     bool reminderEnabled = task?.reminderEnabled ?? true;
 
@@ -512,7 +547,9 @@ class _CalendarPageState extends State<CalendarPage> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: _primary,
-                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
@@ -619,10 +656,7 @@ class _CalendarPageState extends State<CalendarPage> {
             const SizedBox(height: 4),
             Text(
               value,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: _onSurface,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, color: _onSurface),
             ),
           ],
         ),
@@ -647,9 +681,7 @@ class _CalendarPageState extends State<CalendarPage> {
           )
           .toList(),
       onChanged: onChanged,
-      decoration: InputDecoration(
-        labelText: label,
-      ),
+      decoration: InputDecoration(labelText: label),
     );
   }
 
@@ -703,7 +735,9 @@ class _CalendarPageState extends State<CalendarPage> {
                         TextButton(
                           onPressed: () {
                             setState(() {
-                              _selectedDate = DateUtils.dateOnly(DateTime.now());
+                              _selectedDate = DateUtils.dateOnly(
+                                DateTime.now(),
+                              );
                               _weekAnchor = _startOfWeek(_selectedDate);
                             });
                           },
@@ -735,7 +769,9 @@ class _CalendarPageState extends State<CalendarPage> {
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
                           backgroundColor: _primary,
-                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
@@ -772,10 +808,7 @@ class _CalendarPageState extends State<CalendarPage> {
         ),
         IconButton(
           onPressed: _pickAnyDate,
-          icon: Icon(
-            Icons.calendar_today_outlined,
-            color: _primary,
-          ),
+          icon: Icon(Icons.calendar_today_outlined, color: _primary),
         ),
       ],
     );
@@ -867,7 +900,10 @@ class _CalendarPageState extends State<CalendarPage> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [_primary, Color.lerp(_primary, Colors.black, 0.15) ?? _primary],
+          colors: [
+            _primary,
+            Color.lerp(_primary, Colors.black, 0.15) ?? _primary,
+          ],
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
@@ -958,9 +994,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         child: Text(
                           '${date.day}',
                           style: TextStyle(
-                            color: isSelected
-                                ? _primary
-                                : Colors.white,
+                            color: isSelected ? _primary : Colors.white,
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                           ),
@@ -1276,11 +1310,7 @@ class _CalendarPageState extends State<CalendarPage> {
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.calendar_today_rounded,
-            color: _primary,
-            size: 40,
-          ),
+          Icon(Icons.calendar_today_rounded, color: _primary, size: 40),
           const SizedBox(height: 12),
           Text(
             strings.get('noTasksOnDate'),
@@ -1294,10 +1324,7 @@ class _CalendarPageState extends State<CalendarPage> {
           Text(
             strings.get('chooseAnotherDay'),
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _onSurfaceVariant,
-              height: 1.4,
-            ),
+            style: TextStyle(color: _onSurfaceVariant, height: 1.4),
           ),
         ],
       ),
@@ -1307,16 +1334,24 @@ class _CalendarPageState extends State<CalendarPage> {
   Widget _buildBottomNavigation() {
     final items = [
       _NavItemData(icon: Icons.home_outlined, label: strings.get('home')),
-      _NavItemData(icon: Icons.calendar_month_rounded, label: strings.get('calendar')),
+      _NavItemData(
+        icon: Icons.calendar_month_rounded,
+        label: strings.get('calendar'),
+      ),
       _NavItemData(icon: Icons.check_box_outlined, label: strings.get('tasks')),
-      _NavItemData(icon: Icons.settings_outlined, label: strings.get('settings')),
+      _NavItemData(
+        icon: Icons.settings_outlined,
+        label: strings.get('settings'),
+      ),
     ];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
       decoration: BoxDecoration(
         color: _surface,
-        border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+        border: Border(
+          top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1335,17 +1370,13 @@ class _CalendarPageState extends State<CalendarPage> {
               children: [
                 Icon(
                   item.icon,
-                  color: isSelected
-                      ? _primary
-                      : _onSurfaceVariant,
+                  color: isSelected ? _primary : _onSurfaceVariant,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   item.label,
                   style: TextStyle(
-                    color: isSelected
-                        ? _primary
-                        : _onSurfaceVariant,
+                    color: isSelected ? _primary : _onSurfaceVariant,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   ),
                 ),
@@ -1362,8 +1393,5 @@ class _NavItemData {
   final IconData icon;
   final String label;
 
-  const _NavItemData({
-    required this.icon,
-    required this.label,
-  });
+  const _NavItemData({required this.icon, required this.label});
 }

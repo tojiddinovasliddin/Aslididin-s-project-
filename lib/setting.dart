@@ -412,7 +412,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 .colorScheme
                                 .surfaceContainerHighest
                                 .withValues(alpha: 0.35),
-                            title: Text(category),
+                            title: Text(strings.categoryKeyToLabel(category)),
                             trailing: IconButton(
                               onPressed: () async {
                                 final updated = List<String>.from(categories)

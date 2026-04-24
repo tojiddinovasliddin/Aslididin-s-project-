@@ -61,6 +61,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void didUpdateWidget(HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.languageCode != widget.languageCode) {
+      setState(() {
+        // Trigger rebuild to apply new language
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -71,7 +81,7 @@ class _HomePageState extends State<HomePage> {
       _isLoading = true;
     });
 
-    final tasks = await _dbHelper.getTasks();
+    final tasks = await _dbHelper.getTasks(userName: widget.userName);
     if (!mounted) {
       return;
     }
@@ -453,6 +463,7 @@ class _HomePageState extends State<HomePage> {
                                   category: selectedCategory,
                                   priority: selectedPriority,
                                   reminderEnabled: reminderEnabled,
+                                  userName: widget.userName,
                                 ),
                               );
                               await NotificationService.instance.scheduleTaskReminder(
@@ -465,6 +476,7 @@ class _HomePageState extends State<HomePage> {
                                   category: selectedCategory,
                                   priority: selectedPriority,
                                   reminderEnabled: reminderEnabled,
+                                  userName: widget.userName,
                                 ),
                               );
                             } else {

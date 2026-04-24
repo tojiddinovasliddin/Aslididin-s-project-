@@ -68,7 +68,8 @@ class AppStrings {
       'important': 'Important',
       'personal': 'Personal',
       'welcomeTitle': 'Welcome',
-      'welcomeSubtitle': 'Tell us your name so we can personalize your task app.',
+      'welcomeSubtitle':
+          'Tell us your name so we can personalize your task app.',
       'yourName': 'Your name',
       'yourNameHint': 'Enter your name',
       'continue': 'Continue',
@@ -168,7 +169,8 @@ class AppStrings {
       'important': 'Muhim',
       'personal': 'Shaxsiy',
       'welcomeTitle': 'Xush kelibsiz',
-      'welcomeSubtitle': 'Ilovani siz uchun moslashimiz uchun ismingizni kiriting.',
+      'welcomeSubtitle':
+          'Ilovani siz uchun moslashimiz uchun ismingizni kiriting.',
       'yourName': 'Ismingiz',
       'yourNameHint': 'Ismingizni kiriting',
       'continue': 'Davom etish',
@@ -269,7 +271,8 @@ class AppStrings {
       'important': 'Важное',
       'personal': 'Личное',
       'welcomeTitle': 'Добро пожаловать',
-      'welcomeSubtitle': 'Введите ваше имя, чтобы мы персонализировали приложение.',
+      'welcomeSubtitle':
+          'Введите ваше имя, чтобы мы персонализировали приложение.',
       'yourName': 'Ваше имя',
       'yourNameHint': 'Введите ваше имя',
       'continue': 'Продолжить',
@@ -370,7 +373,8 @@ class AppStrings {
       'important': 'Муҳим',
       'personal': 'Шахсӣ',
       'welcomeTitle': 'Хуш омадед',
-      'welcomeSubtitle': 'Номи худро нависед, то барнома барои шумо шахсӣ шавад.',
+      'welcomeSubtitle':
+          'Номи худро нависед, то барнома барои шумо шахсӣ шавад.',
       'yourName': 'Номи шумо',
       'yourNameHint': 'Номи худро ворид кунед',
       'continue': 'Давом додан',
@@ -405,17 +409,20 @@ class AppStrings {
       'duplicateCategory': 'Ин категория аллакай вуҷуд дорад',
       'nameUpdated': 'Ном навсозӣ шуд',
       'categoryDeleted': 'Категория нест карда шуд',
-      'cannotDeleteCategory': 'Ин категория аз ҷониби вазифаҳо истифода мешавад',
+      'cannotDeleteCategory':
+          'Ин категория аз ҷониби вазифаҳо истифода мешавад',
       'settingsSaved': 'Танзимот захира шуд',
       'logout': 'Баромадан',
     },
   };
 
-  String get localeCode => supportedLanguages.contains(languageCode) ? languageCode : 'en';
+  String get localeCode =>
+      supportedLanguages.contains(languageCode) ? languageCode : 'en';
   String get intlLocaleCode => localeCode == 'tg' ? 'ru' : localeCode;
   String get materialLocaleCode => localeCode == 'tg' ? 'ru' : localeCode;
 
-  String get(String key) => _values[localeCode]?[key] ?? _values['en']![key] ?? key;
+  String get(String key) =>
+      _values[localeCode]?[key] ?? _values['en']![key] ?? key;
 
   String languageLabel(String code) {
     switch (code) {
@@ -442,21 +449,24 @@ class AppStrings {
   }
 
   String categoryLabel(String category) {
-    switch (category) {
-      case 'Design':
+    // Handle both lowercase keys and custom categories
+    switch (category.toLowerCase()) {
+      case 'design':
         return get('design');
-      case 'Development':
+      case 'development':
         return get('development');
-      case 'Setup':
+      case 'setup':
         return get('setup');
-      case 'Testing':
+      case 'testing':
         return get('testing');
-      case 'Important':
+      case 'important':
         return get('important');
-      case 'Personal':
+      case 'personal':
         return get('personal');
-      default:
+      case 'general':
         return get('general');
+      default:
+        return category; // Return custom categories as-is
     }
   }
 
@@ -482,16 +492,27 @@ class AppStrings {
   }
 
   String categoryLabelToKey(String label) {
-    // This is a reverse lookup - might not be perfect for all languages
-    // For simplicity, we'll keep custom categories as labels
-    if (label == get('design')) return 'design';
-    if (label == get('development')) return 'development';
-    if (label == get('setup')) return 'setup';
-    if (label == get('testing')) return 'testing';
-    if (label == get('important')) return 'important';
-    if (label == get('personal')) return 'personal';
-    if (label == get('general')) return 'general';
-    return label; // Custom category
+    final normalizedLabel = label.trim().toLowerCase();
+
+    for (final key in [
+      'design',
+      'development',
+      'setup',
+      'testing',
+      'important',
+      'personal',
+      'general',
+    ]) {
+      for (final language in supportedLanguages) {
+        final translation = _values[language]?[key];
+        if (translation != null &&
+            translation.toLowerCase() == normalizedLabel) {
+          return key;
+        }
+      }
+    }
+
+    return label; // Custom category stays as entered
   }
 
   String priorityLabel(String priority) {
