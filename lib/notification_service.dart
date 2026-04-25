@@ -32,7 +32,7 @@ class NotificationService {
       const InitializationSettings(
         android: androidSettings,
         iOS: iosSettings,
-        macOS: macosSettings, // ✅ FIXED HERE
+        macOS: macosSettings, 
       ),
     );
 

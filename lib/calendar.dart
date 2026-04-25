@@ -86,6 +86,10 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _loadTasks() async {
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
@@ -368,7 +372,7 @@ class _CalendarPageState extends State<CalendarPage> {
     String selectedPriority = task?.priority ?? 'medium';
     bool reminderEnabled = task?.reminderEnabled ?? true;
 
-    await showModalBottomSheet<void>(
+    await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -558,7 +562,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         onPressed: () async {
                           final title = titleController.text.trim();
                           if (title.isEmpty) {
-                            ScaffoldMessenger.of(this.context).showSnackBar(
+                            ScaffoldMessenger.of(sheetContext).showSnackBar(
                               SnackBar(
                                 content: Text(strings.get('enterTaskTitle')),
                                 behavior: SnackBarBehavior.floating,
@@ -575,7 +579,12 @@ class _CalendarPageState extends State<CalendarPage> {
                             selectedTime.minute,
                           );
 
-                          Navigator.of(sheetContext).pop();
+                          if (!mounted || !sheetContext.mounted) {
+                            return;
+                          }
+
+                          Navigator.pop(sheetContext, true);
+
                           await _saveTask(
                             title: title,
                             description: descriptionController.text.trim(),

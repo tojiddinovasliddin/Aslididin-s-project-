@@ -40,11 +40,13 @@ class _HomePageState extends State<HomePage> {
   String _searchQuery = '';
 
   AppStrings get strings => AppStrings(widget.languageCode);
-  DateFormat get _dateFormat => DateFormat('dd MMM yyyy', strings.intlLocaleCode);
+  DateFormat get _dateFormat =>
+      DateFormat('dd MMM yyyy', strings.intlLocaleCode);
   DateFormat get _timeFormat => DateFormat('HH:mm', strings.intlLocaleCode);
   Color get _primary => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
-  Color get _surfaceAlt => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _surfaceAlt =>
+      Theme.of(context).colorScheme.surfaceContainerHighest;
   Color get _onSurface => Theme.of(context).colorScheme.onSurface;
   Color get _onSurfaceVariant => Theme.of(context).colorScheme.onSurfaceVariant;
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -77,6 +79,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadTasks() async {
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
@@ -142,7 +148,9 @@ class _HomePageState extends State<HomePage> {
   int get _overdueCount {
     final now = DateTime.now();
     return _tasks
-        .where((task) => task.status == 'overdue' || task.dateTime.isBefore(now))
+        .where(
+          (task) => task.status == 'overdue' || task.dateTime.isBefore(now),
+        )
         .length;
   }
 
@@ -159,14 +167,20 @@ class _HomePageState extends State<HomePage> {
 
   List<Task> get _filteredTasks {
     final items = _tasks.where((task) {
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           task.title.toLowerCase().contains(_searchQuery);
       final matchesStatus =
-          _selectedStatusFilter == 'all' || task.status == _selectedStatusFilter;
+          _selectedStatusFilter == 'all' ||
+          task.status == _selectedStatusFilter;
       final matchesCategory =
-          _selectedCategoryFilter == 'all' || task.category == _selectedCategoryFilter;
-      final matchesDate = _selectedDateFilter == null ||
-          task.dateTime.isAfter(_selectedDateFilter!.subtract(const Duration(days: 1)));
+          _selectedCategoryFilter == 'all' ||
+          task.category == _selectedCategoryFilter;
+      final matchesDate =
+          _selectedDateFilter == null ||
+          task.dateTime.isAfter(
+            _selectedDateFilter!.subtract(const Duration(days: 1)),
+          );
       return matchesSearch && matchesStatus && matchesCategory && matchesDate;
     }).toList();
 
@@ -179,7 +193,9 @@ class _HomePageState extends State<HomePage> {
         break;
       case 'priority':
         items.sort(
-          (a, b) => _priorityWeight(b.priority).compareTo(_priorityWeight(a.priority)),
+          (a, b) => _priorityWeight(
+            b.priority,
+          ).compareTo(_priorityWeight(a.priority)),
         );
         break;
       default:
@@ -243,20 +259,27 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showTaskDialog([Task? task]) async {
     final titleController = TextEditingController(text: task?.title ?? '');
-    final descriptionController =
-        TextEditingController(text: task?.description ?? '');
-    DateTime selectedDate = DateUtils.dateOnly(task?.dateTime ?? DateTime.now());
-    TimeOfDay selectedTime =
-        TimeOfDay.fromDateTime(task?.dateTime ?? DateTime.now());
+    final descriptionController = TextEditingController(
+      text: task?.description ?? '',
+    );
+    DateTime selectedDate = DateUtils.dateOnly(
+      task?.dateTime ?? DateTime.now(),
+    );
+    TimeOfDay selectedTime = TimeOfDay.fromDateTime(
+      task?.dateTime ?? DateTime.now(),
+    );
     String selectedStatus = task?.status ?? 'pending';
-    String selectedCategory = task?.category ??
+    String selectedCategory =
+        task?.category ??
         (widget.categories.contains('development')
             ? 'development'
-            : (widget.categories.isNotEmpty ? widget.categories.first : 'general'));
+            : (widget.categories.isNotEmpty
+                  ? widget.categories.first
+                  : 'general'));
     String selectedPriority = task?.priority ?? 'medium';
     bool reminderEnabled = task?.reminderEnabled ?? true;
 
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -337,7 +360,9 @@ class _HomePageState extends State<HomePage> {
                                 );
                                 if (pickedDate != null) {
                                   setModalState(() {
-                                    selectedDate = DateUtils.dateOnly(pickedDate);
+                                    selectedDate = DateUtils.dateOnly(
+                                      pickedDate,
+                                    );
                                   });
                                 }
                               },
@@ -428,7 +453,9 @@ class _HomePageState extends State<HomePage> {
                         child: FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: _primary,
-                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onPrimary,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(18),
@@ -437,7 +464,7 @@ class _HomePageState extends State<HomePage> {
                           onPressed: () async {
                             final title = titleController.text.trim();
                             if (title.isEmpty) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
+                              ScaffoldMessenger.of(sheetContext).showSnackBar(
                                 SnackBar(
                                   content: Text(strings.get('enterTaskTitle')),
                                 ),
@@ -457,7 +484,8 @@ class _HomePageState extends State<HomePage> {
                               final newId = await _dbHelper.insertTask(
                                 Task(
                                   title: title,
-                                  description: descriptionController.text.trim(),
+                                  description: descriptionController.text
+                                      .trim(),
                                   dateTime: taskDateTime,
                                   status: selectedStatus,
                                   category: selectedCategory,
@@ -466,23 +494,26 @@ class _HomePageState extends State<HomePage> {
                                   userName: widget.userName,
                                 ),
                               );
-                              await NotificationService.instance.scheduleTaskReminder(
-                                Task(
-                                  id: newId,
-                                  title: title,
-                                  description: descriptionController.text.trim(),
-                                  dateTime: taskDateTime,
-                                  status: selectedStatus,
-                                  category: selectedCategory,
-                                  priority: selectedPriority,
-                                  reminderEnabled: reminderEnabled,
-                                  userName: widget.userName,
-                                ),
-                              );
+                              await NotificationService.instance
+                                  .scheduleTaskReminder(
+                                    Task(
+                                      id: newId,
+                                      title: title,
+                                      description: descriptionController.text
+                                          .trim(),
+                                      dateTime: taskDateTime,
+                                      status: selectedStatus,
+                                      category: selectedCategory,
+                                      priority: selectedPriority,
+                                      reminderEnabled: reminderEnabled,
+                                      userName: widget.userName,
+                                    ),
+                                  );
                             } else {
                               task
                                 ..title = title
-                                ..description = descriptionController.text.trim()
+                                ..description = descriptionController.text
+                                    .trim()
                                 ..dateTime = taskDateTime
                                 ..status = selectedStatus
                                 ..category = selectedCategory
@@ -501,8 +532,7 @@ class _HomePageState extends State<HomePage> {
                               return;
                             }
 
-                            Navigator.of(sheetContext).pop();
-                            await _loadTasks();
+                            Navigator.pop(sheetContext, true);
                           },
                           child: Text(
                             task == null
@@ -523,6 +553,12 @@ class _HomePageState extends State<HomePage> {
 
     titleController.dispose();
     descriptionController.dispose();
+
+    if (!mounted || saved != true) {
+      return;
+    }
+
+    await _loadTasks();
   }
 
   Widget _buildTextField({
@@ -574,10 +610,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 4),
             Text(
               value,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: _onSurface,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, color: _onSurface),
             ),
           ],
         ),
@@ -592,12 +625,18 @@ class _HomePageState extends State<HomePage> {
     required ValueChanged<String?> onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      initialValue: items.contains(value) ? value : (items.isNotEmpty ? items.first : null),
+      initialValue: items.contains(value)
+          ? value
+          : (items.isNotEmpty ? items.first : null),
       items: items
           .map(
             (item) => DropdownMenuItem<String>(
               value: item,
-              child: Text(label == strings.get('category') ? strings.categoryKeyToLabel(item) : _translatedOption(item)),
+              child: Text(
+                label == strings.get('category')
+                    ? strings.categoryKeyToLabel(item)
+                    : _translatedOption(item),
+              ),
             ),
           )
           .toList(),
@@ -696,8 +735,8 @@ class _HomePageState extends State<HomePage> {
     final greeting = hour < 12
         ? strings.get('goodMorning')
         : hour < 18
-            ? strings.get('goodAfternoon')
-            : strings.get('goodEvening');
+        ? strings.get('goodAfternoon')
+        : strings.get('goodEvening');
     final gradientEnd = Color.lerp(_primary, Colors.black, 0.15) ?? _primary;
 
     return Container(
@@ -783,14 +822,18 @@ class _HomePageState extends State<HomePage> {
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: ['all', 'pending', 'completed', 'overdue'].map((status) {
+                  children: ['all', 'pending', 'completed', 'overdue'].map((
+                    status,
+                  ) {
                     final selected = _selectedStatusFilter == status;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(status == 'all'
-                            ? strings.get('allTasks')
-                            : strings.statusLabel(status)),
+                        label: Text(
+                          status == 'all'
+                              ? strings.get('allTasks')
+                              : strings.statusLabel(status),
+                        ),
                         selected: selected,
                         onSelected: (_) {
                           setState(() {
@@ -935,7 +978,11 @@ class _HomePageState extends State<HomePage> {
                 border: Border.all(color: statusColor, width: 2),
               ),
               child: isDone
-                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    )
                   : null,
             ),
           ),
@@ -979,7 +1026,10 @@ class _HomePageState extends State<HomePage> {
                   runSpacing: 8,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: categoryColor,
                         borderRadius: BorderRadius.circular(999),
@@ -993,7 +1043,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: priorityColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(999),
@@ -1067,10 +1120,7 @@ class _HomePageState extends State<HomePage> {
           Text(
             strings.get('createFirstTask'),
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _onSurfaceVariant,
-              height: 1.4,
-            ),
+            style: TextStyle(color: _onSurfaceVariant, height: 1.4),
           ),
           const SizedBox(height: 18),
           OutlinedButton(
@@ -1082,4 +1132,3 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
-

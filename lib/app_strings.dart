@@ -512,7 +512,7 @@ class AppStrings {
       }
     }
 
-    return label; // Custom category stays as entered
+    return label; 
   }
 
   String priorityLabel(String priority) {
